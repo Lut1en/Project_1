@@ -1,0 +1,19 @@
+import os
+import secrets
+
+from fastapi import FastAPI, Header, HTTPException
+
+app = FastAPI()
+webhook_secret = os.environ["TELEGRAM_WEBHOOK_SECRET"]
+
+
+@app.post("/telegram/webhook")
+def telegram_webhook(
+    update: dict,
+    token: str = Header(default="", alias="X-Telegram-Bot-Api-Secret-Token"),
+):
+    if not secrets.compare_digest(token.encode(), webhook_secret.encode()):
+        raise HTTPException(status_code=403)
+
+    print(f"Telegram update_id={update.get('update_id')}", flush=True)
+    return {"ok": True}
