@@ -6,7 +6,7 @@ from fastapi import FastAPI, Header, HTTPException
 app = FastAPI()
 load_dotenv()
 
-webhook_secre = os.getenv('TELEGRAM_WEBHOOK_SECRET')
+webhook_secret = os.getenv('TELEGRAM_WEBHOOK_SECRET')
 
 
 @app.post("/telegram/webhook")
