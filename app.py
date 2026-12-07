@@ -1,32 +1,60 @@
 import os
 import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
+from aiogram import Bot
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 
-app = FastAPI()
-load_dotenv()
+from bot.dispatcher import create_dispatcher
 
-WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET")
-HOST_IP = str(os.getenv("HOST_IP"))
+load_dotenv(Path(__file__).resolve().with_name(".env"))
+
+
+def require_env(name: str) -> str:
+    value = os.getenv(name)
+    if not value or not value.strip():
+        raise RuntimeError(f"Переменная {name} не задана или пуста")
+    return value
+
+
+HOST_IP = require_env("HOST_IP")
+TELEGRAM_BOT_TOKEN = require_env("TELEGRAM_BOT_TOKEN")
+TELEGRAM_WEBHOOK_SECRET = require_env("TELEGRAM_WEBHOOK_SECRET")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.dispatcher = create_dispatcher()
+    async with Bot(token=TELEGRAM_BOT_TOKEN) as bot:
+        app.state.bot = bot
+        yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 @app.post("/telegram/webhook")
-def telegram_webhook(
+async def telegram_webhook(
+    request: Request,
     update: dict,
     token: str = Header(default="", alias="X-Telegram-Bot-Api-Secret-Token"),
-):
-    if not secrets.compare_digest(token.encode(), WEBHOOK_SECRET.encode()):
-        raise HTTPException(status_code=403)
+) -> dict[str, bool]:
+    if not secrets.compare_digest(
+        token.encode("utf-8"),
+        TELEGRAM_WEBHOOK_SECRET.encode("utf-8"),
+    ):
+        raise HTTPException(status_code=403, detail="Forbidden")
 
-    print(f"Telegram update_id={update.get('update_id')}", flush=True)
+    await request.app.state.dispatcher.feed_raw_update(
+        request.app.state.bot,
+        update,
+    )
     return {"ok": True}
 
 
 if __name__ == "__main__":
-    uvicorn.run(
-        "app:app",
-        host=HOST_IP,
-        port=8000,
-    )
+    uvicorn.run(app, host=HOST_IP, port=8000)
