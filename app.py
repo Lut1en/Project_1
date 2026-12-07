@@ -28,7 +28,6 @@ TELEGRAM_WEBHOOK_SECRET = require_env("TELEGRAM_WEBHOOK_SECRET")
 
 
 @asynccontextmanager
-@asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.dispatcher = create_dispatcher()
     session = AiohttpSession(proxy="socks5://127.0.0.1:1080")
