@@ -1,10 +1,12 @@
 import os
 import secrets
-
+from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException
 
 app = FastAPI()
-webhook_secret = os.environ["TELEGRAM_WEBHOOK_SECRET"]
+load_dotenv()
+
+webhook_secre = os.getenv('TELEGRAM_WEBHOOK_SECRET')
 
 
 @app.post("/telegram/webhook")
