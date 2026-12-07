@@ -28,4 +28,5 @@ if __name__ == "__main__":
     uvicorn.run(
         "app:app",
         host=HOST_IP,
+        port=8000,
     )
