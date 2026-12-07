@@ -5,3 +5,4 @@ aiogram==3.34.0
 SQLAlchemy==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
+aiohttp_socks==0.12.0

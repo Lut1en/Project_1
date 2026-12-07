@@ -6,6 +6,7 @@ from pathlib import Path
 
 import uvicorn
 from aiogram import Bot
+from aiogram.client.session.aiohttp import AiohttpSession
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
 
@@ -27,9 +28,11 @@ TELEGRAM_WEBHOOK_SECRET = require_env("TELEGRAM_WEBHOOK_SECRET")
 
 
 @asynccontextmanager
+@asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.dispatcher = create_dispatcher()
-    async with Bot(token=TELEGRAM_BOT_TOKEN) as bot:
+    session = AiohttpSession(proxy="socks5://127.0.0.1:1080")
+    async with Bot(token=TELEGRAM_BOT_TOKEN, session=session) as bot:
         app.state.bot = bot
         yield
 
