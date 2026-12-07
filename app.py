@@ -26,6 +26,6 @@ def telegram_webhook(
 
 if __name__ == "__main__":
     uvicorn.run(
-        "main:app",
+        "app:app",
         host=HOST_IP,
     )
