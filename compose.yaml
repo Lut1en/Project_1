@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: "${PG_PASS:?Set PG_PASS in .env}"
+      BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
+      BOT_PASS: "${BOT_PASS:?Set BOT_PASS in .env}"
+      BOT_DB: "${BOT_DB:?Set BOT_DB in .env}"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - "postgres_data:/var/lib/postgresql/data"
+      - "./init-db.sh:/docker-entrypoint-initdb.d/01-init-db.sh:ro"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

@@ -3,9 +3,15 @@ Testing web-hook on VPS
 
 
 # Inside .env
-BOT_TOKEN -- telegram bot token
-TELEGRAM_WEBHOOK_SECRET -- secret made by openssl for web-hook
-HOST_IP -- ip address from WireGuard network
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+HOST_IP=
+
+PG_PASS=
+PG_HOST=
+BOT_USER=
+BOT_PASS=
+BOT_DB=
 
 # Project structure
 Project_1/
