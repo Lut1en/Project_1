@@ -5,7 +5,7 @@ from db.base import Base
 
 
 class User(Base):
-    __yablename__ = "users"
+    __tablename__ = "users"
 
     telegram_id: Mapped[int] = mapped_column(
         BigInteger,
