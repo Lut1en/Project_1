@@ -14,7 +14,7 @@ async def start_handler(message: Message, session: AsyncSession) -> None:
     if telegram_user is None:
         return
     telegram_id = message.from_user.id
-    if (await get_user(telegram_id=telegram_id)) is not None:
+    if (await get_user(session, telegram_id=telegram_id)) is not None:
         await message.answer("Мы уже здаровались!.")
     else:
         await insert_user(
