@@ -10,5 +10,5 @@ class User(Base):
     telegram_id: Mapped[int] = mapped_column(
         BigInteger,
         primary_key=True,
-        autoctement=False,
+        autoincrement=False,
     )
