@@ -1,7 +1,12 @@
+from typing import TYPE_CHECKING
+
 from sqlalchemy import BigInteger, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.base import Base
+
+if TYPE_CHECKING:
+    from db.models.task import Task
 
 
 class User(Base):
@@ -12,7 +17,13 @@ class User(Base):
         primary_key=True,
         autoincrement=False,
     )
-    first_name: Mapped[str | None] = mapped_column(Text, nullable=True)
-    last_name: Mapped[str | None] = mapped_column(Text, nullable=True)
-    username: Mapped[str | None] = mapped_column(Text, nullable=True)
-    about: Mapped[str | None] = mapped_column(Text, nullable=True)
+    first_name: Mapped[str | None] = mapped_column(Text)
+    last_name: Mapped[str | None] = mapped_column(Text)
+    username: Mapped[str | None] = mapped_column(Text)
+    about: Mapped[str | None] = mapped_column(Text)
+
+    tasks: Mapped[list["Task"]] = relationship(
+        back_populates="user",
+        cascade="all, delete",
+        passive_deletes=True,
+    )

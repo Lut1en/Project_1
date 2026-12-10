@@ -1,0 +1,54 @@
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from db.base import Base
+
+if TYPE_CHECKING:
+    from db.models.task_run import TaskRun
+    from db.models.user import User
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('one-time', 'many-time', 'recurring')",
+            name="ck_tasks_type",
+        ),
+        CheckConstraint(
+            "(type = 'many-time' AND remaining_runs IS NOT NULL AND remaining_runs >= 0)"
+            " OR (type <> 'many-time' AND remaining_runs IS NULL)",
+            name="ck_tasks_remaining_runs",
+        ),
+    )
+
+    task_id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_id", ondelete="CASCADE"),
+        index=True,
+    )
+    type: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(Text)
+    comment: Mapped[str | None] = mapped_column(Text)
+    remaining_runs: Mapped[int | None] = mapped_column(Integer)
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped["User"] = relationship(back_populates="tasks")
+    runs: Mapped[list["TaskRun"]] = relationship(
+        back_populates="task",
+        cascade="all, delete",
+        passive_deletes=True,
+    )
