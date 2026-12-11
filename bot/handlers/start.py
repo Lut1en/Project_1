@@ -15,7 +15,7 @@ async def start_handler(message: Message, session: AsyncSession) -> None:
         return
     telegram_id = message.from_user.id
     if (await get_user(session, telegram_id=telegram_id)) is not None:
-        await message.answer("Мы уже здаровались!.")
+        await message.answer(start_text_2)
     else:
         await insert_user(
             session,
@@ -26,4 +26,21 @@ async def start_handler(message: Message, session: AsyncSession) -> None:
         )
         await session.commit()
 
-        await message.answer("Привет! Твой профиль сохранён.")
+        await message.answer(start_text)
+
+
+start_text = """
+Вы были зарегистрированы
+
+Это PoorMan's Bitrix
+Здесь можно создавать задачи, получать уведомления и отслеживать прогресс
+
+В дальнейшем будет добавлена функция делегации задачь другим исполнителям
+"""
+
+start_text_2 = """
+Это PoorMan's Bitrix
+Здесь можно создавать задачи, получать уведомления и отслеживать прогресс
+
+В дальнейшем будет добавлена функция делегации задачь другим исполнителям
+"""

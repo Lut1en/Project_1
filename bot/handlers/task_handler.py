@@ -1,4 +1,30 @@
-# Task logic:
-# 1. /create_task
-# 2. "Creating task, enter task name"
-# 3.
+from aiogram import Bot, F, Router
+from aiogram.filters import CommandStart
+from aiogram.filters.state import StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import Message
+
+from bot.states.task_states import TaskConfiguration
+from bot.utils.edit_meessage_on_resopnce import edit_message_on_answer
+
+router = Router()
+
+
+@router.message(CommandStart("new_task"))
+async def create_new_task_handler(message: Message, state: FSMContext) -> None:
+    sent_message = await message.answer("Введите название задачи")
+    await state.update_data(prompt_msg_id=sent_message.message_id)
+    await state.update_data(prompt_msg_text=sent_message.text)
+    await state.set_state(TaskConfiguration.waiting_for_task_name)
+
+
+@router.message(StateFilter(TaskConfiguration.waiting_for_task_name), F.text)
+async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
+    data = await state.get_data()
+    prompt_msg_id = data["prompt_msg_id"]
+    prompt_msg_text = data["prompt_msg_text"]
+    await edit_message_on_answer(bot, message, prompt_msg_id, prompt_msg_text)
+    await message.answer(
+        f"Отлично, название {data['task_name']}\nid сообщения: {data['prompt_msg_id']}"
+    )
+    await state.clear()

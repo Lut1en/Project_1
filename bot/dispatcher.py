@@ -15,5 +15,6 @@ def create_dispatcher(
     # create dispatcher
     dispatcher = Dispatcher(storage=storage)
     dispatcher.message.middleware(DatabaseSessionMiddleware(session_factory))
+    dispatcher.callback_query.middleware(DatabaseSessionMiddleware(session_factory))
     dispatcher.include_router(start_router)
     return dispatcher
