@@ -31,9 +31,9 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
         await message.answer(
             f"Отлично, название {data['task_name']}\nid сообщения: {data['prompt_msg_id']}"
         )
-        await state.clear()
     except KeyError:
         await message.answer(
-            "Приразрыве соединения были потеряны данные. Возвращаю пользователя в default-state"
+            f"Приразрыве соединения были потеряны данные. Возвращаю пользователя из {state.get_state} в default-state"
         )
+    finally:
         await state.clear()
