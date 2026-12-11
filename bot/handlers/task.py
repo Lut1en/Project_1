@@ -20,13 +20,20 @@ async def create_new_task_handler(message: Message, state: FSMContext) -> None:
 
 @router.message(StateFilter(TaskConfiguration.waiting_for_task_name), F.text)
 async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
-    data = await state.get_data()
-    prompt_msg_id = data["prompt_msg_id"]
-    prompt_msg_text = data["prompt_msg_text"]
-    await edit_message_on_answer(
-        bot, message.chat.id, message, prompt_msg_id, prompt_msg_text
-    )
-    await message.answer(
-        f"Отлично, название {data['task_name']}\nid сообщения: {data['prompt_msg_id']}"
-    )
-    await state.clear()
+    try:
+        data = await state.get_data()
+        prompt_msg_id = data["prompt_msg_id"]
+        prompt_msg_text = data["prompt_msg_text"]
+
+        await edit_message_on_answer(
+            bot, message.chat.id, message, prompt_msg_id, prompt_msg_text
+        )
+        await message.answer(
+            f"Отлично, название {data['task_name']}\nid сообщения: {data['prompt_msg_id']}"
+        )
+        await state.clear()
+    except KeyError:
+        await message.answer(
+            "Приразрыве соединения были потеряны данные. Возвращаю пользователя в default-state"
+        )
+        await state.clear()
