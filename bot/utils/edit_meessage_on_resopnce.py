@@ -8,7 +8,7 @@ async def edit_message_on_callback(
 ) -> None:
     try:
         btn_text = call.data.split(":", 1)[1]
-        new_text = f"{call.message.text}\n➪ {btn_text}"
+        new_text = f"{call.message.text}\n\n➪ {btn_text}"
         if keyboard is None:
             await call.message.edit_text(new_text)
         else:
@@ -32,13 +32,13 @@ async def edit_message_on_answer(
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=prompt_msg_id,
-                text=f"{prompt_msg_text}\n➪ {message_text}",
+                text=f"{prompt_msg_text}\n\n➪ {message_text}",
             )
         else:
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=prompt_msg_id,
-                text=f"{prompt_msg_text}\n➪ {message_text}",
+                text=f"{prompt_msg_text}\n\n➪ {message_text}",
                 reply_markup=keyboard,
             )
     except Exception as _e:
