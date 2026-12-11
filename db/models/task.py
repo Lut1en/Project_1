@@ -41,7 +41,7 @@ class Task(Base):
         index=True,
     )
     type: Mapped[str] = mapped_column(String(16))
-    name: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text, unique=True)
     comment: Mapped[str | None] = mapped_column(Text)
     remaining_runs: Mapped[int | None] = mapped_column(Integer)
     next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
