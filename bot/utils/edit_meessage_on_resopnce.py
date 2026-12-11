@@ -2,7 +2,6 @@ from aiogram import Bot
 from aiogram.types import Message
 from aiogram.types.callback_query import CallbackQuery
 from aiogram.types.inline_keyboard_markup import InlineKeyboardMarkup
-from pygments.token import Error
 
 
 async def edit_message_on_callback(
@@ -15,7 +14,7 @@ async def edit_message_on_callback(
             await call.message.edit_text(new_text)
         else:
             await call.message.edit_text(new_text, reply_markup=keyboard)
-    except Error as _e:
+    except Exception as _e:
         print("ERROR WITH edit_message_on_callback !!!")
         print(_e)
         print(type(_e))
@@ -43,7 +42,7 @@ async def edit_message_on_answer(
                 text=f"{prompt_msg_text}\n➪ {message.text}",
                 reply_markup=keyboard,
             )
-    except Error as _e:
+    except Exception as _e:
         print("ERROR WITH edit_message_on_answer!!!!!!!!!!!!")
         print(_e)
         print(type(_e))
