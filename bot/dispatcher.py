@@ -3,6 +3,7 @@ from aiogram.fsm.storage.redis import RedisStorage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.handlers.start import router as start_router
+from bot.handlers.task import router as task_router
 from bot.middlewares.db_middlewares import DatabaseSessionMiddleware
 from config import redis_url
 
@@ -17,4 +18,5 @@ def create_dispatcher(
     dispatcher.message.middleware(DatabaseSessionMiddleware(session_factory))
     dispatcher.callback_query.middleware(DatabaseSessionMiddleware(session_factory))
     dispatcher.include_router(start_router)
+    dispatcher.include_router(task_router)
     return dispatcher
