@@ -12,8 +12,8 @@ from config import database_url, require_env
 from db.session import create_db
 
 HOST_IP = require_env("HOST_IP")
-TELEGRAM_BOT_TOKEN = require_env("BOT_TOKEN")
-TELEGRAM_WEBHOOK_SECRET = require_env("WEBHOOK_SECRET")
+TELEGRAM_BOT_TOKEN = require_env("TELEGRAM_BOT_TOKEN")
+TELEGRAM_WEBHOOK_SECRET = require_env("TELEGRAM_WEBHOOK_SECRET")
 
 
 @asynccontextmanager
@@ -22,8 +22,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     try:
         app.state.dispatcher = create_dispatcher(session_factory)
+        session = AiohttpSession(proxy=require_env("TELEGRAM_PROXY_URL"))
 
-        session = AiohttpSession(proxy="socks5://127.0.0.1:1080")
         async with Bot(token=TELEGRAM_BOT_TOKEN, session=session) as bot:
             app.state.bot = bot
             yield

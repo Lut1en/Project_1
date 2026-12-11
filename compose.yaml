@@ -28,11 +28,13 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
   bot:
     build: .
     restart: unless-stopped
     environment:
       HOST_IP: "0.0.0.0"
+      TELEGRAM_PROXY_URL: "socks5://telegram-proxy:1080"
       WEBHOOK_SECRET: "${WEBHOOK_SECRET:?Set WEBHOOK_SECRET in .env}"
       BOT_TOKEN: "${BOT_TOKEN:?Set BOT_TOKEN in .env}"
       BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
@@ -47,6 +49,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      telegram-proxy:
+        condition: service_started
+
   adminer:
     image: adminer:5
     restart: unless-stopped
@@ -58,6 +63,40 @@ services:
       db:
         condition: service_healthy
 
+  telegram-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile.socks
+    restart: unless-stopped
+    command:
+      - "-N"
+      - "-T"
+      - "-D"
+      - "0.0.0.0:1080"
+      - "-p"
+      - "42421"
+      - "-i"
+      - "/run/ssh/id_ed25519"
+      - "-o"
+      - "IdentitiesOnly=yes"
+      - "-o"
+      - "BatchMode=yes"
+      - "-o"
+      - "StrictHostKeyChecking=yes"
+      - "-o"
+      - "UserKnownHostsFile=/run/ssh/known_hosts"
+      - "-o"
+      - "ExitOnForwardFailure=yes"
+      - "-o"
+      - "ConnectTimeout=10"
+      - "-o"
+      - "ServerAliveInterval=30"
+      - "-o"
+      - "ServerAliveCountMax=3"
+      - "trenche_dispetcher@10.77.88.7"
+    volumes:
+      - "/home/trenche_operator/.ssh/telegram_socks_ed25519:/run/ssh/id_ed25519:ro"
+      - "/home/trenche_operator/.ssh/known_hosts:/run/ssh/known_hosts:ro"
 volumes:
   postgres_data:
   redis_data:
