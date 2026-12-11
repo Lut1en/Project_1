@@ -12,8 +12,8 @@ from config import database_url, require_env
 from db.session import create_db
 
 HOST_IP = require_env("HOST_IP")
-TELEGRAM_BOT_TOKEN = require_env("TELEGRAM_BOT_TOKEN")
-TELEGRAM_WEBHOOK_SECRET = require_env("TELEGRAM_WEBHOOK_SECRET")
+TELEGRAM_BOT_TOKEN = require_env("BOT_TOKEN")
+TELEGRAM_WEBHOOK_SECRET = require_env("WEBHOOK_SECRET")
 
 
 @asynccontextmanager
