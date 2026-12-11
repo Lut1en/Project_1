@@ -32,8 +32,8 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      HOST_IP: "$HOST_IP:?Set HOST_IP in .end}"
-      WEBHOOK_SECRET: "$WEBHOOK_SECRET:?Set WEBHOOK_SECRET in .env}"
+      HOST_IP: "${HOST_IP:?Set HOST_IP in .end}"
+      WEBHOOK_SECRET: "{$WEBHOOK_SECRET:?Set WEBHOOK_SECRET in .env}"
       BOT_TOKEN: "${BOT_TOKEN:?Set BOT_TOKEN in .env}"
       BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
       BOT_PASS: "${BOT_PASS:?Set BOT_PASS in .env}"
