@@ -32,6 +32,7 @@ services:
     build: .
     restart: unless-stopped
     environment:
+      HOST_IP: "$HOST_IP:?Set HOST_IP in .end}"
       BOT_TOKEN: "${BOT_TOKEN:?Set BOT_TOKEN in .env}"
       BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
       BOT_PASS: "${BOT_PASS:?Set BOT_PASS in .env}"
