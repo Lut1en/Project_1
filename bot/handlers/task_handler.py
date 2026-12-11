@@ -1,5 +1,5 @@
 from aiogram import Bot, F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command
 from aiogram.filters.state import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
@@ -10,7 +10,7 @@ from bot.utils.edit_meessage_on_resopnce import edit_message_on_answer
 router = Router()
 
 
-@router.message(CommandStart("new_task"))
+@router.message(Command("new_task"))
 async def create_new_task_handler(message: Message, state: FSMContext) -> None:
     sent_message = await message.answer("Введите название задачи")
     await state.update_data(prompt_msg_id=sent_message.message_id)
