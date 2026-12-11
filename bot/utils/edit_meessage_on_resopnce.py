@@ -1,5 +1,4 @@
 from aiogram import Bot
-from aiogram.types import Message
 from aiogram.types.callback_query import CallbackQuery
 from aiogram.types.inline_keyboard_markup import InlineKeyboardMarkup
 
@@ -23,7 +22,7 @@ async def edit_message_on_callback(
 async def edit_message_on_answer(
     bot: Bot,
     chat_id: int,
-    message: Message,
+    message_text: str,
     prompt_msg_id: int,
     prompt_msg_text: str,
     keyboard: InlineKeyboardMarkup = None,
@@ -33,13 +32,13 @@ async def edit_message_on_answer(
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=prompt_msg_id,
-                text=f"{prompt_msg_text}\n➪ {message.text}",
+                text=f"{prompt_msg_text}\n➪ {message_text}",
             )
         else:
             await bot.edit_message_text(
                 chat_id=chat_id,
                 message_id=prompt_msg_id,
-                text=f"{prompt_msg_text}\n➪ {message.text}",
+                text=f"{prompt_msg_text}\n➪ {message_text}",
                 reply_markup=keyboard,
             )
     except Exception as _e:
