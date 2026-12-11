@@ -26,7 +26,7 @@ async def edit_message_on_answer(
     message: Message,
     prompt_msg_id: int,
     prompt_msg_text: str,
-    keyboard: InlineKeyboardMarkup,
+    keyboard: InlineKeyboardMarkup = None,
 ) -> None:
     try:
         if keyboard is None:

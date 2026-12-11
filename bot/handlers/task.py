@@ -23,7 +23,9 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
     data = await state.get_data()
     prompt_msg_id = data["prompt_msg_id"]
     prompt_msg_text = data["prompt_msg_text"]
-    await edit_message_on_answer(bot, message, prompt_msg_id, prompt_msg_text)
+    await edit_message_on_answer(
+        bot, message.chat.id, message, prompt_msg_id, prompt_msg_text
+    )
     await message.answer(
         f"Отлично, название {data['task_name']}\nid сообщения: {data['prompt_msg_id']}"
     )
