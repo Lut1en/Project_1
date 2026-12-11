@@ -17,5 +17,43 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - "redis_data:/data"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      BOT_TOKEN: "${BOT_TOKEN:?Set BOT_TOKEN in .env}"
+      BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
+      BOT_PASS: "${BOT_PASS:?Set BOT_PASS in .env}"
+      BOT_DB: "${BOT_DB:?Set BOT_DB in .env}"
+      PG_HOST: "db"
+      REDIS_URL: "${REDIS_URL:?Set REDIS_URL in .env}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+  adminer:
+    image: adminer:5
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  redis_data:

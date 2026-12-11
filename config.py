@@ -17,5 +17,6 @@ bot_user = require_env("BOT_USER")
 bot_pass = require_env("BOT_PASS")
 bot_db = require_env("BOT_DB")
 pg_host = require_env("PG_HOST")
+redis_url = require_env("REDIS_URL")
 
 database_url = f"postgresql+asyncpg://{bot_user}:{bot_pass}@{pg_host}/{bot_db}"
