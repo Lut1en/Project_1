@@ -23,11 +23,11 @@ def upgrade() -> None:
     op.add_column(
         "tasks", sa.Column("lease_until", sa.DateTime(timezone=True), nullable=True)
     )
-    op.add_column("tasls", sa.Column("lease_token", sa.Uuid(), nullable=True))
+    op.add_column("tasks", sa.Column("lease_token", sa.Uuid(), nullable=True))
     op.create_index(
         "tasks_next_run_at_idx",
         "tasks",
-        ["next_run_at", "id"],
+        ["next_run_at", "task_id"],
         postgresql_where=sa.text("next_run_at IS NOT NULL"),
     )
 
