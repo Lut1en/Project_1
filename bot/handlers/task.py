@@ -45,7 +45,7 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
         await state.clear()
 
 
-@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
+@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type).F.data)
 async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> None:
     try:
         await callback.answer()
