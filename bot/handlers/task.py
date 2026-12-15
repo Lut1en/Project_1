@@ -37,6 +37,7 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
             text="Выберите тип задачи",
             reply_markup=task_type_inline_kb,
         )
+        await state.set_state(TaskConfiguration.waiting_for_task_type)
         await message.delete()
     except KeyError:
         await message.answer(
@@ -45,7 +46,7 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
         await state.clear()
 
 
-@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type).F.data)
+@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
 async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> None:
     try:
         await callback.answer()
