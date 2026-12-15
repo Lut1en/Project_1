@@ -1,7 +1,7 @@
 from aiogram.types import CallbackQuery
 
 
-def get_button_text(callback: CallbackQuery) -> str | None:
+async def get_button_text(callback: CallbackQuery) -> str | None:
     if not callback.message or not callback.message.reply_markup:
         return None
 

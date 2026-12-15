@@ -10,6 +10,7 @@ from bot.utils.edit_meessage_on_resopnce import (
     edit_message_on_answer,
     edit_message_on_callback,
 )
+from bot.utils.get_callback_button_text import get_button_text
 
 router = Router()
 
@@ -48,10 +49,11 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
 
 @router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
 async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    await state.update_data(task_type=callback.data)
     try:
-        await callback.answer()
-        await state.update_data(task_type=callback.data)
-        await edit_message_on_callback(callback)
+        btn_text = await get_button_text(callback)
+        await edit_message_on_callback(callback, btn_text)
         data = await state.get_data()
         await callback.message.answer(
             f"Выберите дату\n\n[task_name={data['task_name']}, task_type={data['task_type']}]"

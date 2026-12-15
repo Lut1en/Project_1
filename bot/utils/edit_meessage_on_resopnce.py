@@ -4,10 +4,9 @@ from aiogram.types.inline_keyboard_markup import InlineKeyboardMarkup
 
 
 async def edit_message_on_callback(
-    call: CallbackQuery, keyboard: InlineKeyboardMarkup = None
+    call: CallbackQuery, btn_text: str, keyboard: InlineKeyboardMarkup = None
 ) -> None:
     try:
-        btn_text = call.data.split(":", 1)[1]
         new_text = f"{call.message.text}\n\n➪ {btn_text}"
         if keyboard is None:
             await call.message.edit_text(new_text)
