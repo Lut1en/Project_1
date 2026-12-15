@@ -2,10 +2,14 @@ from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.filters.state import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
+from bot.keyboards.task_callback_kb import task_type_inline_kb
 from bot.states.task_states import TaskConfiguration
-from bot.utils.edit_meessage_on_resopnce import edit_message_on_answer
+from bot.utils.edit_meessage_on_resopnce import (
+    edit_message_on_answer,
+    edit_message_on_callback,
+)
 
 router = Router()
 
@@ -20,7 +24,7 @@ async def create_new_task_handler(message: Message, state: FSMContext) -> None:
 
 @router.message(StateFilter(TaskConfiguration.waiting_for_task_name), F.text)
 async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
-
+    await state.update_data(task_name=message.text)
     try:
         data = await state.get_data()
         prompt_msg_id = data["prompt_msg_id"]
@@ -30,11 +34,30 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
             bot, message.chat.id, message_text, prompt_msg_id, prompt_msg_text
         )
         await message.answer(
-            f"Отлично, название {message_text}\nid сообщения: {data['prompt_msg_id']}"
+            text="Выберите тип задачи",
+            reply_markup=task_type_inline_kb,
         )
+        await message.delete()
     except KeyError:
         await message.answer(
             "Приразрыве соединения были потеряны данные. Возвращаю пользователя из в default-state"
         )
-    finally:
         await state.clear()
+
+
+@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
+async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> None:
+    try:
+        await callback.answer()
+        await state.update_data(task_type=callback.data)
+        await edit_message_on_callback(callback)
+        data = await state.get_data()
+        await callback.message.answer(
+            f"Выберите дату\n\n[task_name={data['task_name']}, task_type={data['task_type']}]"
+        )
+    except KeyError:
+        await callback.message.answer(
+            "Приразрыве соединения были потеряны данные. Возвращаю пользователя из в default-state"
+        )
+        await state.clear()
+    await state.clear()
