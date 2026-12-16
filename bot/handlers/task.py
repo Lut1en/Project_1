@@ -66,10 +66,16 @@ async def get_task_date_handler(
 ) -> None:
     selected, date = await SimpleCalendar().process_selection(callback, callback_data)
     if selected:
-        await state.update_data(task_date=date)
+        await state.update_data(task_date=date.isoformat())
         await callback.message.answer(
             f"Date selected: {date.strftime('%Y-%m-%d')}\n"
             "Now enter the time in HH:MM format (e.g., 14:30):"
         )
         await state.set_state(TaskConfiguration.waiting_for_time)
         await state.clear()
+    else:
+        await callback.answer()
+
+
+# data = await state.get_data()
+# task_date = datetime.fromisoformat(data["task_date"])
