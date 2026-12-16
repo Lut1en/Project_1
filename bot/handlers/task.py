@@ -61,10 +61,9 @@ async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> N
 @router.callback_query(
     StateFilter(TaskConfiguration.waiting_for_date), SimpleCalendarCallback.filter()
 )
-async def get_tasl_date_handler(
+async def get_task_date_handler(
     callback: CallbackQuery, callback_data: SimpleCalendarCallback, state: FSMContext
 ) -> None:
-    await callback.answer()
     selected, date = await SimpleCalendar().process_selection(callback, callback_data)
     if selected:
         await state.update_data(task_date=date)
