@@ -58,7 +58,9 @@ async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> N
     await state.set_state(TaskConfiguration.waiting_for_date)
 
 
-@router.callback_query(StateFilter(TaskConfiguration.waiting_for_date))
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_date), SimpleCalendarCallback.filter()
+)
 async def get_tasl_date_handler(
     callback: CallbackQuery, callback_data: SimpleCalendarCallback, state: FSMContext
 ) -> None:
@@ -71,7 +73,4 @@ async def get_tasl_date_handler(
             "Now enter the time in HH:MM format (e.g., 14:30):"
         )
         await state.set_state(TaskConfiguration.waiting_for_time)
-        await state.clear()
-    else:
-        await callback.message.answer("Отмена")
         await state.clear()
