@@ -4,7 +4,7 @@ from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import ErrorEvent
 
-router = Router
+router = Router()
 
 logger = logging.getLogger(__name__)
 
