@@ -1,3 +1,5 @@
+from datetime import time
+
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
 from aiogram.filters.state import StateFilter
@@ -6,6 +8,7 @@ from aiogram.types import CallbackQuery, Message
 from aiogram_calendar import SimpleCalendar
 from aiogram_calendar.schemas import SimpleCalendarCallback
 
+from bot.filters.time_validation import ValidTimeFilter
 from bot.keyboards.task_callback_kb import task_type_inline_kb
 from bot.states.task_states import TaskConfiguration
 from bot.utils.edit_meessage_on_resopnce import (
@@ -67,15 +70,42 @@ async def get_task_date_handler(
     selected, date = await SimpleCalendar().process_selection(callback, callback_data)
     if selected:
         await state.update_data(task_date=date.isoformat())
-        await callback.message.answer(
-            f"Date selected: {date.strftime('%Y-%m-%d')}\n"
-            "Now enter the time in HH:MM format (e.g., 14:30):"
+        await edit_message_on_callback(callback, date.strftime("%Y-%m-%d"))
+        sent_message = await callback.message.answer(
+            "Введите время в формате HH:MM (e.g., 14:30)"
         )
+        await state.update_data(prompt_msg_id=sent_message.message_id)
+        await state.update_data(prompt_msg_text=sent_message.text)
         await state.set_state(TaskConfiguration.waiting_for_time)
-        await state.clear()
     else:
         await callback.answer()
 
 
 # data = await state.get_data()
 # task_date = datetime.fromisoformat(data["task_date"])
+
+
+@router.message(
+    StateFilter(TaskConfiguration.waiting_for_time), ValidTimeFilter("%H:%M")
+)
+async def read_valid_task_time_handler(
+    message: Message, parsed_time: time, state: FSMContext, bot: Bot
+) -> None:
+    time_str = parsed_time.strftime("%H:%M")
+    chat_id = message.from_user.id
+    await state.update_data(task_date=time_str)
+    data = await state.get_data()
+    prompt_msg_id = data.get("prompt_msg_id")
+    prompt_msg_text = data.get("prompt_msg_text")
+    if prompt_msg_id is None or prompt_msg_text is None:
+        await message.answer("Данные потеряны, возвращаюсь в начало.")
+        await state.clear()
+        return
+    await edit_message_on_answer(bot, chat_id, time_str, prompt_msg_id, prompt_msg_text)
+    await message.answer("End")
+    await state.clear()
+
+
+@router.message(StateFilter(TaskConfiguration.waiting_for_time))
+async def red_invalid_task_time_handler(message: Message) -> None:
+    await message.answer("Неверный формат времени")
