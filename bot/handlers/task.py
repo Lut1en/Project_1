@@ -102,6 +102,7 @@ async def read_valid_task_time_handler(
         await message.answer("Данные потеряны, возвращаюсь в начало.")
         await state.clear()
         return
+    await message.delete()
     await edit_message_on_answer(bot, chat_id, time_str, prompt_msg_id, prompt_msg_text)
     await message.answer("End")
     await state.clear()
