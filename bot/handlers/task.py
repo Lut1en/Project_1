@@ -112,5 +112,5 @@ async def read_valid_task_time_handler(
 async def red_invalid_task_time_handler(message: Message) -> None:
     sent_message = await message.answer("Неверный формат времени")
     await message.delete()
-    await asyncio.time.sleep(3)
+    await asyncio.sleep(3)
     await sent_message.delete()
