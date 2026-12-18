@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -10,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,7 +46,16 @@ class Task(Base):
     name: Mapped[str] = mapped_column(Text, unique=True)
     comment: Mapped[str | None] = mapped_column(Text)
     remaining_runs: Mapped[int | None] = mapped_column(Integer)
-    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    next_run_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    lease_token: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, index=True, default=None
+    )
+    lease_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    reminder_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="tasks")
     runs: Mapped[list["TaskRun"]] = relationship(

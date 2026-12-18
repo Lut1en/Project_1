@@ -28,11 +28,11 @@ TELEGRAM_TIMEOUT = 20.0
 
 CLAIM_TASK = """
 WITH candidate AS (
-    SELECT id
+    SELECT task_id
     FROM tasks
     WHERE next_run_at <= now()
       AND (lease_until IS NULL OR lease_until <= now())
-    ORDER BY next_run_at, id
+    ORDER BY next_run_at, task_id
     LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
@@ -41,8 +41,8 @@ SET lease_until = now() + interval '2 minutes',
     lease_token = $1,
     reminder_attempts = t.reminder_attempts + 1
 FROM candidate
-WHERE t.id = candidate.id
-RETURNING t.id, t.chat_id, t.reminder_attempts;
+WHERE t.task_id = candidate.task_id
+RETURNING t.task_id, t.telegram_id, t.reminder_attempts;
 """
 
 FINISH_TASK = """
@@ -51,16 +51,16 @@ SET next_run_at = NULL,
     lease_until = NULL,
     lease_token = NULL,
     reminder_attempts = 0
-WHERE id = $1 AND lease_token = $2
-RETURNING id;
+WHERE task_id = $1 AND lease_token = $2
+RETURNING task_id;
 """
 
 RETRY_TASK = """
 UPDATE tasks
 SET lease_until = now() + make_interval(secs => $3::double precision),
     lease_token = NULL
-WHERE id = $1 AND lease_token = $2
-RETURNING id;
+WHERE task_id = $1 AND lease_token = $2
+RETURNING task_id;
 """
 
 DB_ERRORS = (
@@ -93,12 +93,12 @@ async def finish_task(
     token,
     reason: str,
 ) -> None:
-    updated = await pool.fetchval(FINISH_TASK, task["id"], token)
+    updated = await pool.fetchval(FINISH_TASK, task["task_id"], token)
 
     if updated is None:
         logger.warning(
             "task_id=%s result=%s state_not_updated=lease_changed",
-            task["id"],
+            task["task_id"],
             reason,
         )
         return
@@ -107,7 +107,7 @@ async def finish_task(
     logger.log(
         level,
         "task_id=%s attempt=%s result=%s",
-        task["id"],
+        task["task_id"],
         task["reminder_attempts"],
         reason,
     )
@@ -120,19 +120,19 @@ async def retry_task(
     delay: float,
     reason: str,
 ) -> None:
-    updated = await pool.fetchval(RETRY_TASK, task["id"], token, delay)
+    updated = await pool.fetchval(RETRY_TASK, task["task_id"], token, delay)
 
     if updated is None:
         logger.warning(
             "task_id=%s error=%s retry_not_scheduled=lease_changed",
-            task["id"],
+            task["task_id"],
             reason,
         )
         return
 
     logger.warning(
         "task_id=%s attempt=%s error=%s retry_in=%.1fs",
-        task["id"],
+        task["task_id"],
         task["reminder_attempts"],
         reason,
         delay,
@@ -162,11 +162,11 @@ async def run_worker(
                 await wait_or_stop(stop, POLL_INTERVAL)
                 continue
 
-            task_id = task["id"]
+            task_id = task["task_id"]
 
             try:
                 await bot.send_message(
-                    chat_id=task["chat_id"],
+                    chat_id=task["telegram_id"],
                     text="У вас есть запланированное напоминание.",
                 )
             except TelegramRetryAfter as exc:
