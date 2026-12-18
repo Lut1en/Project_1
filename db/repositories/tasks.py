@@ -1,5 +1,8 @@
-from datetime import datetime
+import select
+from datetime import datetime, timedelta
+from uuid import UUID
 
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,3 +29,36 @@ async def insert_task(
     )
 
     await session.execute(statement)
+
+
+async def claim_task(
+    session: AsyncSession,
+    *,
+    token: UUID,
+) -> tuple[int, int, int] | None:
+    candidate = (
+        select(Task.task_id)
+        .where(
+            Task.next_run_at <= func.now(),
+            or_(Task.lease_until.is_(None), Task.lease_until <= func.now()),
+        )
+        .order_by(Task.next_run_at, Task.task_id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+        .cte("candidate")
+    )
+
+    statement = (
+        update(Task)
+        .where(Task.task_id == candidate.c.task_id)
+        .values(
+            lease_until=func.now() + timedelta(minutes=2),
+            lease_token=token,
+            reminder_attempts=Task.reminder_attempts + 1,
+        )
+        .returning(Task.task_id, Task.telegram_id, Task.reminder_attempts)
+    )
+
+    result = await session.execute(statement)
+    row = result.one_or_none()
+    return (row.task_id, row.telegram_id, row.reminder_attempts) if row else None

@@ -3,9 +3,9 @@ import logging
 import os
 import random
 import signal
-from uuid import uuid4
+from datetime import timedelta
+from uuid import UUID, uuid4
 
-import asyncpg
 from aiogram import Bot
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.exceptions import (
@@ -18,6 +18,11 @@ from aiogram.exceptions import (
     TelegramServerError,
     TelegramUnauthorizedError,
 )
+from sqlalchemy import func, or_, select, text, update
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from your_project.models import Task
+from your_project.session import create_db
 
 logger = logging.getLogger("reminder_worker")
 
@@ -26,46 +31,9 @@ DB_RETRY_DELAY = 5.0
 DB_TIMEOUT = 10.0
 TELEGRAM_TIMEOUT = 20.0
 
-CLAIM_TASK = """
-WITH candidate AS (
-    SELECT task_id
-    FROM tasks
-    WHERE next_run_at <= now()
-      AND (lease_until IS NULL OR lease_until <= now())
-    ORDER BY next_run_at, task_id
-    LIMIT 1
-    FOR UPDATE SKIP LOCKED
-)
-UPDATE tasks AS t
-SET lease_until = now() + interval '2 minutes',
-    lease_token = $1,
-    reminder_attempts = t.reminder_attempts + 1
-FROM candidate
-WHERE t.task_id = candidate.task_id
-RETURNING t.task_id, t.telegram_id, t.reminder_attempts;
-"""
-
-FINISH_TASK = """
-UPDATE tasks
-SET next_run_at = NULL,
-    lease_until = NULL,
-    lease_token = NULL,
-    reminder_attempts = 0
-WHERE task_id = $1 AND lease_token = $2
-RETURNING task_id;
-"""
-
-RETRY_TASK = """
-UPDATE tasks
-SET lease_until = now() + make_interval(secs => $3::double precision),
-    lease_token = NULL
-WHERE task_id = $1 AND lease_token = $2
-RETURNING task_id;
-"""
-
 DB_ERRORS = (
-    asyncpg.PostgresError,
-    asyncpg.InterfaceError,
+    DBAPIError,
+    SQLAlchemyError,
     OSError,
     TimeoutError,
 )
@@ -87,18 +55,65 @@ def retry_delay(attempt: int) -> float:
     return min(900.0, base * random.uniform(0.8, 1.2))
 
 
+async def claim_task(
+    session_factory: async_sessionmaker[AsyncSession],
+    token: UUID,
+) -> tuple[int, int, int] | None:
+    candidate = (
+        select(Task.task_id)
+        .where(
+            Task.next_run_at <= func.now(),
+            or_(Task.lease_until.is_(None), Task.lease_until <= func.now()),
+        )
+        .order_by(Task.next_run_at, Task.task_id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+        .cte("candidate")
+    )
+
+    stmt = (
+        update(Task)
+        .where(Task.task_id == candidate.c.task_id)
+        .values(
+            lease_until=func.now() + timedelta(minutes=2),
+            lease_token=token,
+            reminder_attempts=Task.reminder_attempts + 1,
+        )
+        .returning(Task.task_id, Task.telegram_id, Task.reminder_attempts)
+    )
+
+    async with session_factory() as session, session.begin():
+        result = await session.execute(stmt)
+        row = result.one_or_none()
+        return (row.task_id, row.telegram_id, row.reminder_attempts) if row else None
+
+
 async def finish_task(
-    pool: asyncpg.Pool,
-    task: asyncpg.Record,
-    token,
+    session_factory: async_sessionmaker[AsyncSession],
+    task_id: int,
+    attempt: int,
+    token: UUID,
     reason: str,
 ) -> None:
-    updated = await pool.fetchval(FINISH_TASK, task["task_id"], token)
+    stmt = (
+        update(Task)
+        .where(Task.task_id == task_id, Task.lease_token == token)
+        .values(
+            next_run_at=None,
+            lease_until=None,
+            lease_token=None,
+            reminder_attempts=0,
+        )
+        .returning(Task.task_id)
+    )
+
+    async with session_factory() as session, session.begin():
+        updated = (await session.execute(stmt)).scalar_one_or_none()
 
     if updated is None:
         logger.warning(
             "task_id=%s result=%s state_not_updated=lease_changed",
-            task["task_id"],
+            task_id,
             reason,
         )
         return
@@ -107,40 +122,52 @@ async def finish_task(
     logger.log(
         level,
         "task_id=%s attempt=%s result=%s",
-        task["task_id"],
-        task["reminder_attempts"],
+        task_id,
+        attempt,
         reason,
     )
 
 
 async def retry_task(
-    pool: asyncpg.Pool,
-    task: asyncpg.Record,
-    token,
+    session_factory: async_sessionmaker[AsyncSession],
+    task_id: int,
+    attempt: int,
+    token: UUID,
     delay: float,
     reason: str,
 ) -> None:
-    updated = await pool.fetchval(RETRY_TASK, task["task_id"], token, delay)
+    stmt = (
+        update(Task)
+        .where(Task.task_id == task_id, Task.lease_token == token)
+        .values(
+            lease_until=func.now() + timedelta(seconds=delay),
+            lease_token=None,
+        )
+        .returning(Task.task_id)
+    )
+
+    async with session_factory() as session, session.begin():
+        updated = (await session.execute(stmt)).scalar_one_or_none()
 
     if updated is None:
         logger.warning(
             "task_id=%s error=%s retry_not_scheduled=lease_changed",
-            task["task_id"],
+            task_id,
             reason,
         )
         return
 
     logger.warning(
         "task_id=%s attempt=%s error=%s retry_in=%.1fs",
-        task["task_id"],
-        task["reminder_attempts"],
+        task_id,
+        attempt,
         reason,
         delay,
     )
 
 
 async def run_worker(
-    pool: asyncpg.Pool,
+    session_factory: async_sessionmaker[AsyncSession],
     bot: Bot,
     stop: asyncio.Event,
 ) -> None:
@@ -157,22 +184,29 @@ async def run_worker(
         task_id = None
 
         try:
-            task = await pool.fetchrow(CLAIM_TASK, token)
+            task = await claim_task(session_factory, token)
             if task is None:
                 await wait_or_stop(stop, POLL_INTERVAL)
                 continue
 
-            task_id = task["task_id"]
+            task_id, telegram_id, reminder_attempts = task
 
             try:
                 await bot.send_message(
-                    chat_id=task["telegram_id"],
+                    chat_id=telegram_id,
                     text="У вас есть запланированное напоминание.",
                 )
             except TelegramRetryAfter as exc:
                 delay = float(max(1, exc.retry_after) + 1)
                 telegram_paused_until = loop.time() + delay
-                await retry_task(pool, task, token, delay, "rate_limit")
+                await retry_task(
+                    session_factory,
+                    task_id,
+                    reminder_attempts,
+                    token,
+                    delay,
+                    "rate_limit",
+                )
             except TelegramUnauthorizedError:
                 raise FatalWorkerError(
                     "Telegram отклонил токен бота. Проверьте BOT_TOKEN."
@@ -182,7 +216,13 @@ async def run_worker(
                 TelegramNotFound,
                 TelegramBadRequest,
             ) as exc:
-                await finish_task(pool, task, token, type(exc).__name__)
+                await finish_task(
+                    session_factory,
+                    task_id,
+                    reminder_attempts,
+                    token,
+                    type(exc).__name__,
+                )
             except (
                 TelegramNetworkError,
                 TelegramServerError,
@@ -190,29 +230,32 @@ async def run_worker(
                 OSError,
             ) as exc:
                 await retry_task(
-                    pool,
-                    task,
+                    session_factory,
+                    task_id,
+                    reminder_attempts,
                     token,
-                    retry_delay(task["reminder_attempts"]),
+                    retry_delay(reminder_attempts),
                     type(exc).__name__,
                 )
             except TelegramAPIError as exc:
                 await retry_task(
-                    pool,
-                    task,
+                    session_factory,
+                    task_id,
+                    reminder_attempts,
                     token,
-                    retry_delay(task["reminder_attempts"]),
+                    retry_delay(reminder_attempts),
                     type(exc).__name__,
                 )
             else:
-                # Telegram уже принял сообщение. Если запись в БД не удастся,
-                # после истечения аренды возможна повторная отправка.
-                await finish_task(pool, task, token, "sent")
+                await finish_task(
+                    session_factory, task_id, reminder_attempts, token, "sent"
+                )
         except DB_ERRORS as exc:
+            orig = getattr(exc, "orig", exc)
             logger.error(
                 "postgres_error=%s sqlstate=%s task_id=%s retry_in=%.1fs",
-                type(exc).__name__,
-                getattr(exc, "sqlstate", None),
+                type(orig).__name__,
+                getattr(orig, "sqlstate", None),
                 task_id,
                 DB_RETRY_DELAY,
             )
@@ -247,39 +290,33 @@ async def main() -> None:
             proxy=os.getenv("TELEGRAM_PROXY") or None,
         ) as session:
             bot = Bot(token=bot_token, session=session)
-
-            pool = None
-            while not stop.is_set():
-                try:
-                    pool = await asyncpg.create_pool(
-                        dsn=database_url,
-                        min_size=1,
-                        max_size=2,
-                        timeout=DB_TIMEOUT,
-                        command_timeout=DB_TIMEOUT,
-                    )
-                    break
-                except DB_ERRORS as exc:
-                    logger.error(
-                        "postgres_connect_error=%s sqlstate=%s retry_in=%.1fs",
-                        type(exc).__name__,
-                        getattr(exc, "sqlstate", None),
-                        DB_RETRY_DELAY,
-                    )
-                    await wait_or_stop(stop, DB_RETRY_DELAY)
-
-            if pool is None:
-                return
+            engine, session_factory = create_db(database_url)
 
             try:
+                # Verify initial DB connectivity before starting the loop
+                while not stop.is_set():
+                    try:
+                        async with engine.connect() as conn:
+                            await conn.execute(text("SELECT 1"))
+                        break
+                    except DB_ERRORS as exc:
+                        orig = getattr(exc, "orig", exc)
+                        logger.error(
+                            "postgres_connect_error=%s sqlstate=%s retry_in=%.1fs",
+                            type(orig).__name__,
+                            getattr(orig, "sqlstate", None),
+                            DB_RETRY_DELAY,
+                        )
+                        await wait_or_stop(stop, DB_RETRY_DELAY)
+
+                if stop.is_set():
+                    return
+
                 logger.info("Воркер напоминаний запущен")
-                await run_worker(pool, bot, stop)
+                await run_worker(session_factory, bot, stop)
             finally:
-                try:
-                    await asyncio.wait_for(pool.close(), timeout=DB_TIMEOUT)
-                except TimeoutError:
-                    pool.terminate()
-                    logger.warning("Пул Postgres закрыт принудительно")
+                await engine.dispose()
+                logger.info("Соединения с Postgres закрыты")
     finally:
         for sig in registered_signals:
             loop.remove_signal_handler(sig)
@@ -300,6 +337,5 @@ if __name__ == "__main__":
         logger.error("%s", exc)
         raise SystemExit(1) from None
     except Exception as exc:
-        # Не выводим текст исключения: он может содержать URL или секреты.
         logger.error("Необработанная ошибка: %s", type(exc).__name__)
         raise SystemExit(1) from None
