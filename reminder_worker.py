@@ -62,12 +62,7 @@ async def claim_task_as_worker(
     token: UUID,
 ) -> tuple[int, int, int] | None:
     async with session_factory() as session, session.begin():
-        result = await claim_task(session, token=token)
-        row = result.one_or_none()
-        if row:
-            return row.task_id, row.telegram_id, row.reminder_attempts
-        else:
-            return None
+        return (await claim_task(session, token=token))
 
 
 async def finish_task_as_worker(
