@@ -1,5 +1,6 @@
 import select
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import func, or_, select, update
@@ -62,3 +63,24 @@ async def claim_task(
     result = await session.execute(statement)
     row = result.one_or_none()
     return (row.task_id, row.telegram_id, row.reminder_attempts) if row else None
+
+
+async def finish_task(
+    session: AsyncSession,
+    *,
+    task_id: int,
+    token: UUID,
+) -> None | Any:
+    statement = (
+        update(Task)
+        .where(Task.task_id == task_id, Task.lease_token == token)
+        .values(
+            next_run_at=None,
+            lease_until=None,
+            lease_token=None,
+            reminder_attempts=0,
+        )
+        .returning(Task.task_id)
+    )
+
+    return (await session.execute(statement)).scalar_one_or_none()

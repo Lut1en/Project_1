@@ -18,11 +18,13 @@ from aiogram.exceptions import (
     TelegramServerError,
     TelegramUnauthorizedError,
 )
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import func, text, update
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from your_project.models import Task
-from your_project.session import create_db
+
+from db.models.task import Task
+from db.repositories.tasks import claim_task, finish_task
+from db.session import create_db
 
 logger = logging.getLogger("reminder_worker")
 
@@ -55,60 +57,28 @@ def retry_delay(attempt: int) -> float:
     return min(900.0, base * random.uniform(0.8, 1.2))
 
 
-async def claim_task(
+async def claim_task_as_worker(
     session_factory: async_sessionmaker[AsyncSession],
     token: UUID,
 ) -> tuple[int, int, int] | None:
-    candidate = (
-        select(Task.task_id)
-        .where(
-            Task.next_run_at <= func.now(),
-            or_(Task.lease_until.is_(None), Task.lease_until <= func.now()),
-        )
-        .order_by(Task.next_run_at, Task.task_id)
-        .limit(1)
-        .with_for_update(skip_locked=True)
-        .cte("candidate")
-    )
-
-    stmt = (
-        update(Task)
-        .where(Task.task_id == candidate.c.task_id)
-        .values(
-            lease_until=func.now() + timedelta(minutes=2),
-            lease_token=token,
-            reminder_attempts=Task.reminder_attempts + 1,
-        )
-        .returning(Task.task_id, Task.telegram_id, Task.reminder_attempts)
-    )
-
     async with session_factory() as session, session.begin():
-        result = await session.execute(stmt)
+        result = await claim_task(session, token=token)
         row = result.one_or_none()
-        return (row.task_id, row.telegram_id, row.reminder_attempts) if row else None
+        if row:
+            return row.task_id, row.telegram_id, row.reminder_attempts
+        else:
+            return None
 
 
-async def finish_task(
+async def finish_task_as_worker(
     session_factory: async_sessionmaker[AsyncSession],
     task_id: int,
     attempt: int,
     token: UUID,
     reason: str,
 ) -> None:
-    stmt = (
-        update(Task)
-        .where(Task.task_id == task_id, Task.lease_token == token)
-        .values(
-            next_run_at=None,
-            lease_until=None,
-            lease_token=None,
-            reminder_attempts=0,
-        )
-        .returning(Task.task_id)
-    )
-
     async with session_factory() as session, session.begin():
-        updated = (await session.execute(stmt)).scalar_one_or_none()
+        updated = finish_task(session, task_id=task_id, token=token)
 
     if updated is None:
         logger.warning(
@@ -128,6 +98,7 @@ async def finish_task(
     )
 
 
+# STOPED HERE
 async def retry_task(
     session_factory: async_sessionmaker[AsyncSession],
     task_id: int,
@@ -184,7 +155,7 @@ async def run_worker(
         task_id = None
 
         try:
-            task = await claim_task(session_factory, token)
+            task = await claim_task_as_worker(session_factory, token)
             if task is None:
                 await wait_or_stop(stop, POLL_INTERVAL)
                 continue
@@ -216,7 +187,7 @@ async def run_worker(
                 TelegramNotFound,
                 TelegramBadRequest,
             ) as exc:
-                await finish_task(
+                await finish_task_as_worker(
                     session_factory,
                     task_id,
                     reminder_attempts,
@@ -247,7 +218,7 @@ async def run_worker(
                     type(exc).__name__,
                 )
             else:
-                await finish_task(
+                await finish_task_as_worker(
                     session_factory, task_id, reminder_attempts, token, "sent"
                 )
         except DB_ERRORS as exc:
