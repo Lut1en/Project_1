@@ -71,7 +71,7 @@ async def finish_task_as_worker(
     reason: str,
 ) -> None:
     async with session_factory() as session, session.begin():
-        updated = finish_task(session, task_id=task_id, token=token)
+        updated = await finish_task(session, task_id=task_id, token=token)
 
     if updated is None:
         logger.warning(
@@ -102,7 +102,7 @@ async def retry_task_as_worker(
 ) -> None:
 
     async with session_factory() as session, session.begin():
-        updated = retry_task(
+        updated = await retry_task(
             session, task_id=task_id, attempt=attempt, token=token, delay=delay
         )
 
