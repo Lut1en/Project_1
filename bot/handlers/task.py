@@ -1,5 +1,7 @@
 import asyncio
+import datetime
 from datetime import time
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command
@@ -8,6 +10,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from aiogram_calendar import SimpleCalendar
 from aiogram_calendar.schemas import SimpleCalendarCallback
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.time_validation import ValidTimeFilter
 from bot.keyboards.task_callback_kb import task_type_inline_kb
@@ -17,8 +20,11 @@ from bot.utils.edit_meessage_on_resopnce import (
     edit_message_on_callback,
 )
 from bot.utils.get_callback_button_text import get_button_text
+from db.repositories.tasks import insert_task
 
 router = Router()
+
+user_tz = ZoneInfo("Europe/Moscow")
 
 
 @router.message(Command("new_task"))
@@ -105,7 +111,7 @@ async def read_valid_task_time_handler(
     await message.delete()
     await edit_message_on_answer(bot, chat_id, time_str, prompt_msg_id, prompt_msg_text)
     await message.answer("End")
-    await state.clear()
+    await state.set_state(TaskConfiguration.waitnig_for_confirmation)
 
 
 @router.message(StateFilter(TaskConfiguration.waiting_for_time))
@@ -114,3 +120,43 @@ async def red_invalid_task_time_handler(message: Message) -> None:
     await message.delete()
     await asyncio.sleep(3)
     await sent_message.delete()
+
+
+@router.callback_query(StateFilter(TaskConfiguration.waitnig_for_confirmation))
+async def get_confirmation_handler(
+    callback: CallbackQuery, session: AsyncSession, state: FSMContext
+) -> None:
+    await callback.answer()
+    await state.update_data(task_type=callback.data)
+    btn_text = await get_button_text(callback)
+    await edit_message_on_callback(callback, btn_text)
+
+    data = await state.get_data()
+    telegram_id = callback.from_user.id
+    type = data.get("task_type")
+    name = data.get("task_name")
+    comment = None
+    remaining_runs = 1
+    date = data.get("task_date")
+    time = data.get("task_time")
+    local_dt = datetime.combine(
+        date.date(),
+        time if not isinstance(time, datetime) else time.time(),
+        tzinfo=user_tz,
+    )
+    next_run_at = local_dt.astimezone(datetime.UTC)
+
+    await insert_task(
+        session=session,
+        telegram_id=telegram_id,
+        type=type,
+        name=name,
+        comment=comment,
+        remaining_runs=remaining_runs,
+        next_run_at=next_run_at,
+    )
+    await callback.message.answer(
+        text=f"{telegram_id}\n{type}\n{name}\n{remaining_runs}\n\n{next_run_at}"
+    )
+    await state.clear()
+    await session.commit()

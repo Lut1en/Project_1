@@ -16,3 +16,14 @@ task_type_inline_kb = InlineKeyboardMarkup(
         ],
     ]
 )
+
+task_confirmation_gb = InlineKeyboardMarkup(
+    inline_keyboard=[
+        [
+            InlineKeyboardButton(text="confirm", callback_data="confirm"),
+        ],
+        [
+            InlineKeyboardButton(text="decline", callback_data="decline"),
+        ],
+    ]
+)
