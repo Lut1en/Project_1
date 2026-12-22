@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17
-    restart: unsless-stopped
+    restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: "${PG_PASS:?Set PG_PASS in .env}"
       BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
@@ -51,7 +51,7 @@ services:
       redis:
         condition: service_healthy
       telegram-proxy:
-        condition: service_healthy
+        condition: service_started
 
   remider_worker:
     build:
@@ -68,15 +68,13 @@ services:
       BOT_DB: "${BOT_DB:?Set BOT_DB in .env}"
       PG_HOST: "db"
       REDIS_URL: "${REDIS_URL:?Set REDIS_URL in .env}"
-    ports:
-      - "10.77.88.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
       telegram-proxy:
-        condition: service_healthy
+        condition: service_started
 
   adminer:
     image: adminer:5
