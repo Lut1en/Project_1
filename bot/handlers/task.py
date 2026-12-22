@@ -13,7 +13,7 @@ from aiogram_calendar.schemas import SimpleCalendarCallback
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.time_validation import ValidTimeFilter
-from bot.keyboards.task_callback_kb import task_type_inline_kb
+from bot.keyboards.task_callback_kb import task_confirmation_kb, task_type_inline_kb
 from bot.states.task_states import TaskConfiguration
 from bot.utils.edit_meessage_on_resopnce import (
     edit_message_on_answer,
@@ -110,7 +110,7 @@ async def read_valid_task_time_handler(
         return
     await message.delete()
     await edit_message_on_answer(bot, chat_id, time_str, prompt_msg_id, prompt_msg_text)
-    await message.answer("End")
+    await message.answer("Запустить задачу?", reply_markup=task_confirmation_kb)
     await state.set_state(TaskConfiguration.waitnig_for_confirmation)
 
 
