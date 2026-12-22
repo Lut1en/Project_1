@@ -243,7 +243,7 @@ async def main() -> None:
     try:
         async with AiohttpSession(
             timeout=TELEGRAM_TIMEOUT,
-            proxy=require_env("WEBHOOK_SECRET"),
+            proxy=None,
         ) as session:
             bot = Bot(token=bot_token, session=session)
             engine, session_factory = create_db(database_url)
