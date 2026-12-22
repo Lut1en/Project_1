@@ -31,7 +31,7 @@ class Task(Base):
         ),
         CheckConstraint(
             "(type = 'many-time' AND remaining_runs IS NOT NULL AND remaining_runs >= 0)"
-            " OR (type <> 'many-time' AND remaining_runs IS NULL)",
+            " OR (type <> 'many-time' AND (remaining_runs IS NULL OR remaining_runs = 1))",
             name="ck_tasks_remaining_runs",
         ),
     )
