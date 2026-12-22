@@ -81,8 +81,8 @@ async def finish_task(
         )
         .returning(Task.task_id)
     )
-
-    return (await session.execute(statement)).scalar_one_or_none()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
 
 
 async def retry_task(
@@ -102,5 +102,5 @@ async def retry_task(
         )
         .returning(Task.task_id)
     )
-
-    return await session.execute(statement).scalar_one_or_none()
+    result = await session.execute(statement)
+    return result.scalar_one_or_none()
