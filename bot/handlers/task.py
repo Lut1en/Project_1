@@ -100,7 +100,7 @@ async def read_valid_task_time_handler(
 ) -> None:
     time_str = parsed_time.strftime("%H:%M")
     chat_id = message.from_user.id
-    await state.update_data(task_date=time_str)
+    await state.update_data(task_time=time_str)
     data = await state.get_data()
     prompt_msg_id = data.get("prompt_msg_id")
     prompt_msg_text = data.get("prompt_msg_text")
@@ -127,21 +127,25 @@ async def get_confirmation_handler(
     callback: CallbackQuery, session: AsyncSession, state: FSMContext
 ) -> None:
     await callback.answer()
-    await state.update_data(task_type=callback.data)
     btn_text = await get_button_text(callback)
     await edit_message_on_callback(callback, btn_text)
-
+    # ...
     data = await state.get_data()
     telegram_id = callback.from_user.id
-    type = data.get("task_type")
+    task_type = data.get("task_type")
     name = data.get("task_name")
     comment = None
     remaining_runs = 1
-    date = data.get("task_date")
-    time = data.get("task_time")
+
+    date_str = data.get("task_date")
+    time_str = data.get("task_time")
+
+    parsed_date = datetime.datetime.fromisoformat(date_str).date()
+    parsed_time = datetime.time.fromisoformat(time_str)
+
     local_dt = datetime.datetime.combine(
-        date.date(),
-        time if not isinstance(time, datetime) else time.time(),
+        parsed_date,
+        parsed_time,
         tzinfo=user_tz,
     )
     next_run_at = local_dt.astimezone(datetime.UTC)
@@ -149,14 +153,14 @@ async def get_confirmation_handler(
     await insert_task(
         session=session,
         telegram_id=telegram_id,
-        type=type,
+        type=task_type,
         name=name,
         comment=comment,
         remaining_runs=remaining_runs,
         next_run_at=next_run_at,
     )
     await callback.message.answer(
-        text=f"{telegram_id}\n{type}\n{name}\n{remaining_runs}\n\n{next_run_at}"
+        text=f"{telegram_id}\n{task_type}\n{name}\n{remaining_runs}\n\n{next_run_at}"
     )
     await state.clear()
     await session.commit()
