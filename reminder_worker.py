@@ -1,9 +1,7 @@
 import asyncio
 import logging
-import os
 import random
 import signal
-from datetime import timedelta
 from uuid import UUID, uuid4
 
 from aiogram import Bot
@@ -18,12 +16,12 @@ from aiogram.exceptions import (
     TelegramServerError,
     TelegramUnauthorizedError,
 )
-from sqlalchemy import func, text, update
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from db.models.task import Task
-from db.repositories.tasks import claim_task, finish_task
+from config import database_url, require_env
+from db.repositories.tasks import claim_task, finish_task, retry_task
 from db.session import create_db
 
 logger = logging.getLogger("reminder_worker")
@@ -62,7 +60,7 @@ async def claim_task_as_worker(
     token: UUID,
 ) -> tuple[int, int, int] | None:
     async with session_factory() as session, session.begin():
-        return (await claim_task(session, token=token))
+        return await claim_task(session, token=token)
 
 
 async def finish_task_as_worker(
@@ -94,7 +92,7 @@ async def finish_task_as_worker(
 
 
 # STOPED HERE
-async def retry_task(
+async def retry_task_as_worker(
     session_factory: async_sessionmaker[AsyncSession],
     task_id: int,
     attempt: int,
@@ -102,18 +100,11 @@ async def retry_task(
     delay: float,
     reason: str,
 ) -> None:
-    stmt = (
-        update(Task)
-        .where(Task.task_id == task_id, Task.lease_token == token)
-        .values(
-            lease_until=func.now() + timedelta(seconds=delay),
-            lease_token=None,
-        )
-        .returning(Task.task_id)
-    )
 
     async with session_factory() as session, session.begin():
-        updated = (await session.execute(stmt)).scalar_one_or_none()
+        updated = retry_task(
+            session, task_id=task_id, attempt=attempt, token=token, delay=delay
+        )
 
     if updated is None:
         logger.warning(
@@ -165,7 +156,7 @@ async def run_worker(
             except TelegramRetryAfter as exc:
                 delay = float(max(1, exc.retry_after) + 1)
                 telegram_paused_until = loop.time() + delay
-                await retry_task(
+                await retry_task_as_worker(
                     session_factory,
                     task_id,
                     reminder_attempts,
@@ -195,7 +186,7 @@ async def run_worker(
                 TimeoutError,
                 OSError,
             ) as exc:
-                await retry_task(
+                await retry_task_as_worker(
                     session_factory,
                     task_id,
                     reminder_attempts,
@@ -204,7 +195,7 @@ async def run_worker(
                     type(exc).__name__,
                 )
             except TelegramAPIError as exc:
-                await retry_task(
+                await retry_task_as_worker(
                     session_factory,
                     task_id,
                     reminder_attempts,
@@ -229,8 +220,7 @@ async def run_worker(
 
 
 async def main() -> None:
-    database_url = os.getenv("DATABASE_URL")
-    bot_token = os.getenv("BOT_TOKEN")
+    bot_token = require_env("BOT_TOKEN")
     if not database_url or not bot_token:
         raise FatalWorkerError("Задайте DATABASE_URL и BOT_TOKEN.")
 
@@ -253,7 +243,7 @@ async def main() -> None:
     try:
         async with AiohttpSession(
             timeout=TELEGRAM_TIMEOUT,
-            proxy=os.getenv("TELEGRAM_PROXY") or None,
+            proxy=require_env("WEBHOOK_SECRET"),
         ) as session:
             bot = Bot(token=bot_token, session=session)
             engine, session_factory = create_db(database_url)

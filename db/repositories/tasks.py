@@ -1,4 +1,3 @@
-import select
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -84,3 +83,24 @@ async def finish_task(
     )
 
     return (await session.execute(statement)).scalar_one_or_none()
+
+
+async def retry_task(
+    session: AsyncSession,
+    *,
+    task_id: int,
+    attempt: int,
+    token: UUID,
+    delay: float,
+) -> int | None:
+    statement = (
+        update(Task)
+        .where(Task.task_id == task_id, Task.lease_token == token)
+        .values(
+            lease_until=func.now() + timedelta(seconds=delay),
+            lease_token=None,
+        )
+        .returning(Task.task_id)
+    )
+
+    return await session.execute(statement).scalar_one_or_none()

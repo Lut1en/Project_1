@@ -52,6 +52,26 @@ services:
       telegram-proxy:
         condition: service_started
 
+  remider_worker:
+    build: Dockerfile.reminder_worker
+    restart: unless-stoped
+    environment:
+      TELEGRAM_PROXY_URL: "socks5://telegram-proxy:1080"
+      WEBHOOK_SECRET: "${WEBHOOK_SECRET:?Set WEBHOOK_SECRET in .env}"
+      BOT_TOKEN: "${BOT_TOKEN:?Set BOT_TOKEN in .env}"
+      BOT_USER: "${BOT_USER:?Set BOT_USER in .env}"
+      BOT_PASS: "${BOT_PASS:?Set BOT_PASS in .env}"
+      BOT_DB: "${BOT_DB:?Set BOT_DB in .env}"
+    prots:
+      - "10.77.88.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      telegram-proxy:
+        condition: service_started
+
   adminer:
     image: adminer:5
     restart: unless-stopped
