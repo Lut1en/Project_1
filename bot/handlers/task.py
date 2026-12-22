@@ -139,7 +139,7 @@ async def get_confirmation_handler(
     remaining_runs = 1
     date = data.get("task_date")
     time = data.get("task_time")
-    local_dt = datetime.combine(
+    local_dt = datetime.datetime.combine(
         date.date(),
         time if not isinstance(time, datetime) else time.time(),
         tzinfo=user_tz,
