@@ -56,12 +56,14 @@ async def claim_task(
             lease_token=token,
             reminder_attempts=Task.reminder_attempts + 1,
         )
-        .returning(Task.task_id, Task.telegram_id, Task.reminder_attempts)
+        .returning(Task.task_id, Task.telegram_id, Task.reminder_attempts, Task.name)
     )
 
     result = await session.execute(statement)
     row = result.one_or_none()
-    return (row.task_id, row.telegram_id, row.reminder_attempts) if row else None
+    return (
+        (row.task_id, row.telegram_id, row.reminder_attempts, row.name) if row else None
+    )
 
 
 async def finish_task(

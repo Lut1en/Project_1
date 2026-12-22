@@ -58,7 +58,7 @@ def retry_delay(attempt: int) -> float:
 async def claim_task_as_worker(
     session_factory: async_sessionmaker[AsyncSession],
     token: UUID,
-) -> tuple[int, int, int] | None:
+) -> tuple[int, int, int, str] | None:
     async with session_factory() as session, session.begin():
         return await claim_task(session, token=token)
 
@@ -146,12 +146,12 @@ async def run_worker(
                 await wait_or_stop(stop, POLL_INTERVAL)
                 continue
 
-            task_id, telegram_id, reminder_attempts = task
+            task_id, telegram_id, reminder_attempts, name = task
 
             try:
                 await bot.send_message(
                     chat_id=telegram_id,
-                    text="У вас есть запланированное напоминание.",
+                    text=f"У вас есть запланированное напоминание.\n\nName = {name}",
                 )
             except TelegramRetryAfter as exc:
                 delay = float(max(1, exc.retry_after) + 1)
