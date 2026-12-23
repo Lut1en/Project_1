@@ -151,7 +151,7 @@ async def run_worker(
             try:
                 await bot.send_message(
                     chat_id=telegram_id,
-                    text=f"У вас есть запланированное напоминание.\n\nName = {name}",
+                    text=f"Name = {name}",
                 )
             except TelegramRetryAfter as exc:
                 delay = float(max(1, exc.retry_after) + 1)
@@ -165,9 +165,7 @@ async def run_worker(
                     "rate_limit",
                 )
             except TelegramUnauthorizedError:
-                raise FatalWorkerError(
-                    "Telegram отклонил токен бота. Проверьте BOT_TOKEN."
-                ) from None
+                raise FatalWorkerError("BOT_TOKEN was declined by Telegram") from None
             except (
                 TelegramForbiddenError,
                 TelegramNotFound,
@@ -220,27 +218,32 @@ async def run_worker(
 
 
 async def main() -> None:
+    # Init token and database
     bot_token = require_env("BOT_TOKEN")
     if not database_url or not bot_token:
-        raise FatalWorkerError("Задайте DATABASE_URL и BOT_TOKEN.")
+        raise FatalWorkerError("DATABASE_URL or BOT_TOKEN was not set")
 
+    # Graseful shut down
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     registered_signals = []
 
     def request_stop(sig: signal.Signals) -> None:
         if not stop.is_set():
-            logger.info("Получен %s, воркер завершает работу", sig.name)
+            logger.info("Received %s, worker is grasefully stoping", sig.name)
             stop.set()
 
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, request_stop, sig)
-        except NotImplementedError:
+        except (
+            NotImplementedError
+        ):  # loop.add_signal_handler is not implemented on windows!
             continue
         registered_signals.append(sig)
 
     try:
+        # Init client and database
         async with AiohttpSession(
             timeout=TELEGRAM_TIMEOUT,
             proxy=require_env("TELEGRAM_PROXY_URL"),
@@ -268,15 +271,15 @@ async def main() -> None:
                 if stop.is_set():
                     return
 
-                logger.info("Воркер напоминаний запущен")
+                logger.info("Reminder worker has started")
                 await run_worker(session_factory, bot, stop)
             finally:
                 await engine.dispose()
-                logger.info("Соединения с Postgres закрыты")
+                logger.info("Postgres connections were closed")
     finally:
         for sig in registered_signals:
             loop.remove_signal_handler(sig)
-        logger.info("Воркер напоминаний остановлен")
+        logger.info("Remider worker was stopped")
 
 
 if __name__ == "__main__":
@@ -293,5 +296,5 @@ if __name__ == "__main__":
         logger.error("%s", exc)
         raise SystemExit(1) from None
     except Exception as exc:
-        logger.error("Необработанная ошибка: %s", type(exc).__name__)
+        logger.error("Unhandled error: %s", type(exc).__name__)
         raise SystemExit(1) from None

@@ -18,7 +18,7 @@ TELEGRAM_WEBHOOK_SECRET = require_env("WEBHOOK_SECRET")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine, session_factory = create_db(database_url)
+    engine, session_factory = create_db(database_url, 10, 10)
 
     try:
         app.state.dispatcher = create_dispatcher(session_factory)

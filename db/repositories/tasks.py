@@ -2,8 +2,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Task
@@ -28,6 +27,11 @@ async def insert_task(
         next_run_at=next_run_at,
     )
 
+    await session.execute(statement)
+
+
+async def delete_task(session: AsyncSession, *, task_id: int) -> None:
+    statement = delete(Task).where(Task.task_id == task_id)
     await session.execute(statement)
 
 
