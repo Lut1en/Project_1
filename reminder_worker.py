@@ -58,7 +58,7 @@ def retry_delay(attempt: int) -> float:
 async def claim_task_as_worker(
     session_factory: async_sessionmaker[AsyncSession],
     token: UUID,
-) -> tuple[int, int, int, str] | None:
+) -> tuple[int, int, int, str, str] | None:
     async with session_factory() as session, session.begin():
         return await claim_task(session, token=token)
 
@@ -146,7 +146,7 @@ async def run_worker(
                 await wait_or_stop(stop, POLL_INTERVAL)
                 continue
 
-            task_id, telegram_id, reminder_attempts, name = task
+            task_id, telegram_id, reminder_attempts, name, type = task
 
             try:
                 await bot.send_message(
