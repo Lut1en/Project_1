@@ -176,5 +176,7 @@ async def get_confirmation_on_decline_handler(
     callback: CallbackQuery, state: FSMContext
 ) -> None:
     await callback.answer()
+    btn_text = await get_button_text(callback)
+    await edit_message_on_callback(callback, btn_text)
     await callback.message.answer("Задача отменена")
     await state.clear()
