@@ -53,7 +53,7 @@ services:
       telegram-proxy:
         condition: service_started
 
-  remider_worker:
+  reminder_worker:
     build:
       context: .
       dockerfile: Dockerfile.reminder_worker
