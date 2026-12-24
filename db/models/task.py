@@ -26,7 +26,7 @@ class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('one-time', 'many-time', 'recurring')",
+            "type IN ('one-time', 'interval', 'recurring')",
             name="ck_tasks_type",
         ),
         CheckConstraint(
@@ -45,7 +45,9 @@ class Task(Base):
     type: Mapped[str] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(Text, unique=True)
     comment: Mapped[str | None] = mapped_column(Text)
+    interval: Mapped[int | None] = mapped_column(Integer)
     remaining_runs: Mapped[int | None] = mapped_column(Integer)
+    rrule: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_run_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
