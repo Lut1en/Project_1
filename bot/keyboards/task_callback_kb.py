@@ -6,13 +6,13 @@ from aiogram.types import (
 task_type_inline_kb = InlineKeyboardMarkup(
     inline_keyboard=[
         [
-            InlineKeyboardButton(text="one-time", callback_data="one-time"),
+            InlineKeyboardButton(text="Напоминание", callback_data="one-time"),
         ],
         [
-            InlineKeyboardButton(text="many-time", callback_data="many-time"),
+            InlineKeyboardButton(text="Интервальная задача", callback_data="interval"),
         ],
         [
-            InlineKeyboardButton(text="recurring", callback_data="recurring"),
+            InlineKeyboardButton(text="Рутинная задача", callback_data="recurring"),
         ],
     ]
 )
