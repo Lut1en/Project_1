@@ -1,9 +1,9 @@
 import asyncio
 import datetime
-from datetime import time
+from datetime import time, timedelta
 from zoneinfo import ZoneInfo
 
-from aiogram import Bot, F, Router
+from aiogram import Bot, F, Router, types
 from aiogram.filters import Command
 from aiogram.filters.state import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -13,7 +13,13 @@ from aiogram_calendar.schemas import SimpleCalendarCallback
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.time_validation import ValidTimeFilter
-from bot.keyboards.task_callback_kb import task_confirmation_kb, task_type_inline_kb
+from bot.keyboards.task_callback_kb import (
+    DEFAULT_DURATION,
+    DurationCallback,
+    build_duration_keyboard,
+    task_confirmation_kb,
+    task_type_inline_kb,
+)
 from bot.states.task_states import TaskConfiguration
 from bot.utils.edit_meessage_on_resopnce import (
     edit_message_on_answer,
@@ -84,16 +90,110 @@ async def read_task_comment_handler(
     await state.set_state(TaskConfiguration.waiting_for_task_type)
 
 
-@router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
-async def get_task_type_handler(callback: CallbackQuery, state: FSMContext) -> None:
+# One-time task
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_task_type), F.data == "one-time"
+)
+async def get_task_type_on_onetime_handler(
+    callback: CallbackQuery, state: FSMContext
+) -> None:
     await callback.answer()
+
     await state.update_data(task_type=callback.data)
     btn_text = await get_button_text(callback)
     await edit_message_on_callback(callback, btn_text)
+
     await callback.message.answer(
         text="Выберите дату", reply_markup=await SimpleCalendar().start_calendar()
     )
     await state.set_state(TaskConfiguration.waiting_for_date)
+
+
+# ||||| Interval task |||||
+
+
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_task_type), F.data == "interval"
+)
+async def get_task_type_on_interval_handler(
+    callback: CallbackQuery, state: FSMContext
+) -> None:
+    await callback.answer()
+
+    await state.update_data(task_type=callback.data)
+    btn_text = await get_button_text(callback)
+    await edit_message_on_callback(callback, btn_text)
+
+    await callback.message.answer(
+        text="Укажите интервал повторения", reply_markup=build_duration_keyboard()
+    )
+
+    await state.set_state(TaskConfiguration.waiting_for_interval)
+
+
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_interval),
+    DurationCallback.filter(F.action == "noop"),
+)
+async def ignore_label_click(callback: types.CallbackQuery) -> None:
+    await callback.answer()
+
+
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_interval),
+    DurationCallback.filter(F.action.in_({"inc", "dec"})),
+)
+async def update_duration_unit(
+    callback: types.CallbackQuery,
+    callback_data: DurationCallback,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    values: dict[str, int] = data.get(
+        "duration", {"weeks": 0, "days": 0, "hours": 0, "minutes": 0}
+    )
+
+    unit = callback_data.unit
+    if callback_data.action == "inc":
+        values[unit] += 1
+    elif callback_data.action == "dec":
+        values[unit] = max(0, values[unit] - 1)  # Prevent negative numbers
+
+    await state.update_data(delta=values)
+
+    if callback.message:
+        await callback.message.edit_reply_markup(
+            reply_markup=build_duration_keyboard(values)
+        )
+    await callback.answer()
+
+
+@router.callback_query(
+    StateFilter(TaskConfiguration.waiting_for_interval),
+    DurationCallback.filter(F.action == "confirm_interval"),
+)
+async def get_task_interval_handler(
+    callback: types.CallbackQuery, state: FSMContext
+) -> None:
+    await callback.answer()
+
+    data = state.get_date()
+    values: dict[str, int] = data.get("delta", DEFAULT_DURATION.copy())
+
+    delta = timedelta(**values)
+
+    await state.update_data(task_interval=delta)
+    btn_text = delta
+    await edit_message_on_callback(callback, btn_text)
+
+    await callback.message.answer(
+        text="Выберите дату начала интервальной задачи",
+        reply_markup=await SimpleCalendar().start_calendar(),
+    )
+    await state.set_state(TaskConfiguration.waiting_for_date)
+
+
+# ||||| Interval task |||||
 
 
 @router.callback_query(

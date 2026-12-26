@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Integer,
+    Interval,
     String,
     Text,
     Uuid,
@@ -45,7 +46,7 @@ class Task(Base):
     type: Mapped[str] = mapped_column(String(16))
     name: Mapped[str] = mapped_column(Text, unique=False)
     comment: Mapped[str | None] = mapped_column(Text)
-    interval: Mapped[int | None] = mapped_column(Integer)
+    interval: Mapped[timedelta | None] = mapped_column(Interval, nullable=True)
     remaining_runs: Mapped[int | None] = mapped_column(Integer)
     rrule: Mapped[str | None] = mapped_column(Text, nullable=True)
     next_run_at: Mapped[datetime | None] = mapped_column(
