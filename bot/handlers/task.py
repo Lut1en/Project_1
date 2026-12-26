@@ -149,7 +149,7 @@ async def update_duration_unit(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    values = dict(data.get("duration") or DEFAULT_DURATION)
+    values = dict(data.get("delta") or DEFAULT_DURATION)
 
     unit = callback_data.unit
     if callback_data.action == "inc":
