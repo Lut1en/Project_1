@@ -39,8 +39,6 @@ async def create_new_task_handler(message: Message, state: FSMContext) -> None:
 async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
     sent_message = await message.answer("Добавьте комментарий к задаче")
     await state.update_data(task_name=message.text)
-    await state.update_data(prompt_msg_id=sent_message.message_id)
-    await state.update_data(prompt_msg_text=sent_message.text)
 
     await message.delete()
     data = await state.get_data()
@@ -74,7 +72,7 @@ async def read_task_comment_handler(
     await message.delete()
     data = await state.get_data()
     prompt_msg_id = data.get("prompt_msg_id")
-    prompt_msg_text = data.get("propmpt_msg_text")
+    prompt_msg_text = data.get("prompt_msg_text")
     if prompt_msg_id is None or prompt_msg_text is None:
         await message.answer("Данные потеряны, возвращаюсь в начало")
         await state.clear()
