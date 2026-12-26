@@ -39,6 +39,8 @@ async def create_new_task_handler(message: Message, state: FSMContext) -> None:
 async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
     sent_message = await message.answer("Добавьте комментарий к задаче")
     await state.update_data(task_name=message.text)
+    await state.update_data(prompt_msg_id=sent_message.message_id)
+    await state.update_data(prompt_msg_text=sent_message.text)
 
     await message.delete()
     data = await state.get_data()
