@@ -43,7 +43,7 @@ class Task(Base):
         index=True,
     )
     type: Mapped[str] = mapped_column(String(16))
-    name: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text, unique=False)
     comment: Mapped[str | None] = mapped_column(Text)
     interval: Mapped[int | None] = mapped_column(Integer)
     remaining_runs: Mapped[int | None] = mapped_column(Integer)
