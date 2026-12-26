@@ -37,11 +37,9 @@ async def create_new_task_handler(message: Message, state: FSMContext) -> None:
 
 @router.message(StateFilter(TaskConfiguration.waiting_for_task_name), F.text)
 async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) -> None:
-    await message.answer(
-        text="Выберите тип задачи",
-        reply_markup=task_type_inline_kb,
-    )
+    sent_message = await message.answer("Добавьте комментарий к задаче")
     await state.update_data(task_name=message.text)
+
     await message.delete()
     data = await state.get_data()
     prompt_msg_id = data.get("prompt_msg_id")
@@ -53,7 +51,37 @@ async def read_task_name_handler(message: Message, state: FSMContext, bot: Bot) 
     await edit_message_on_answer(
         bot, message.chat.id, message.text, prompt_msg_id, prompt_msg_text
     )
-    await state.set_state(TaskConfiguration.waiting_for_task_type)
+
+    await state.update_data(prompt_msg_id=sent_message.message_id)
+    await state.update_data(prompt_msg_text=sent_message.text)
+
+    await state.set_state(TaskConfiguration.waiting_for_comment)
+
+
+@router.message(StateFilter(TaskConfiguration.waiting_for_comment))
+async def read_task_comment_handler(
+    message: Message, state: FSMContext, bot: Bot
+) -> None:
+    await message.answer(
+        text="Выберите тип задачи",
+        reply_markup=task_type_inline_kb,
+    )
+
+    await state.update_data(task_comment=message.text)
+
+    await message.delete()
+    data = await state.get_data()
+    prompt_msg_id = data.get("prompt_msg_id")
+    prompt_msg_text = data.get("propmpt_msg_text")
+    if prompt_msg_id is None or prompt_msg_text is None:
+        await message.answer("Данные потеряны, возвращаюсь в начало")
+        await state.clear()
+        return
+    await edit_message_on_answer(
+        bot, message.chat.id, message.text, prompt_msg_id, prompt_msg_text
+    )
+
+    await state.set_state(TaskConfiguration.waiting_for_type)
 
 
 @router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))

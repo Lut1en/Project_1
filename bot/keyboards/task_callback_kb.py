@@ -12,7 +12,7 @@ task_type_inline_kb = InlineKeyboardMarkup(
             InlineKeyboardButton(text="Интервальная задача", callback_data="interval"),
         ],
         [
-            InlineKeyboardButton(text="Рутинная задача", callback_data="recurring"),
+            InlineKeyboardButton(text="Календарная задача", callback_data="recurring"),
         ],
     ]
 )
