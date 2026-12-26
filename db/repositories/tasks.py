@@ -15,6 +15,7 @@ async def insert_task(
     type: str,
     name: str,
     comment: str | None,
+    interval: timedelta | None,
     remaining_runs: int,
     next_run_at: datetime,
 ) -> None:
@@ -23,6 +24,7 @@ async def insert_task(
         type=type,
         name=name,
         comment=comment,
+        interval=interval,
         remaining_runs=remaining_runs,
         next_run_at=next_run_at,
     )

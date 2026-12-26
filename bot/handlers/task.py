@@ -296,6 +296,7 @@ async def get_confirmation_on_confirm_handler(
         type=task_type,
         name=name,
         comment=comment,
+        interval=None,
         remaining_runs=remaining_runs,
         next_run_at=next_run_at,
     )
