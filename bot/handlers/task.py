@@ -181,14 +181,17 @@ async def get_task_interval_handler(
     await callback.answer()
 
     data = await state.get_data()
-    seconds = data.get("delta") or timedelta(0)
+    raw_val = data.get("delta") or timedelta(0)
+    delta = (
+        raw_val if isinstance(raw_val, timedelta) else timedelta(seconds=int(raw_val))
+    )
 
-    task_interval = timedelta_to_units(seconds)
+    task_interval = timedelta_to_units(delta)
     formatted = " ".join(
         f"{val} {unit}" for unit, val in task_interval.items() if val > 0
     )
 
-    await state.update_data(task_interval=seconds)
+    await state.update_data(task_interval=int(delta.total_seconds()))
 
     btn_text = formatted
     await edit_message_on_callback(callback, btn_text)
