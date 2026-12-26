@@ -158,7 +158,8 @@ async def update_duration_unit(
     elif callback_data.action == "dec":
         task_interval[unit] = max(0, task_interval[unit] - 1)
 
-    await state.update_data(delta=int(task_interval.total_seconds()))
+    delta = timedelta(**task_interval)
+    await state.update_data(delta=int(delta))
 
     if callback.message:
         await callback.message.edit_reply_markup(
@@ -178,12 +179,15 @@ async def get_task_interval_handler(
 
     data = await state.get_data()
     seconds = data.get("delta") or timedelta(0)
+
     task_interval = timedelta_to_units(seconds)
+    formatted = " ".join(
+        f"{val} {unit}" for unit, val in task_interval.items() if val > 0
+    )
 
-    delta = timedelta(**task_interval)
+    await state.update_data(task_interval=data.get("delta") or 0)
 
-    await state.update_data(task_interval=delta)
-    btn_text = delta
+    btn_text = formatted
     await edit_message_on_callback(callback, btn_text)
 
     await callback.message.answer(
