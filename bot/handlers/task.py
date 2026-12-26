@@ -109,7 +109,7 @@ async def get_task_type_on_onetime_handler(
     await state.set_state(TaskConfiguration.waiting_for_date)
 
 
-# ||||| Interval task |||||
+# ||||| Interval task ||||| START
 
 
 @router.callback_query(
@@ -203,7 +203,7 @@ async def get_task_interval_handler(
     await state.set_state(TaskConfiguration.waiting_for_date)
 
 
-# ||||| Interval task |||||
+# ||||| Interval task ||||| END
 
 
 @router.callback_query(
@@ -274,7 +274,11 @@ async def get_confirmation_on_confirm_handler(
     telegram_id = callback.from_user.id
     task_type = data.get("task_type")
     name = data.get("task_name")
-    comment = None
+    comment = data.get("task_comment")
+    raw_val = data.get("task_interval") or timedelta(0)
+    interval = (
+        raw_val if isinstance(raw_val, timedelta) else timedelta(seconds=int(raw_val))
+    )
     remaining_runs = 1
 
     date_str = data.get("task_date")
@@ -296,7 +300,7 @@ async def get_confirmation_on_confirm_handler(
         type=task_type,
         name=name,
         comment=comment,
-        interval=None,
+        interval=interval,
         remaining_runs=remaining_runs,
         next_run_at=next_run_at,
     )
