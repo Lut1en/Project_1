@@ -175,7 +175,7 @@ async def get_task_interval_handler(
 ) -> None:
     await callback.answer()
 
-    data = state.get_data()
+    data = await state.get_data()
     values: dict[str, int] = data.get("delta", DEFAULT_DURATION.copy())
 
     delta = timedelta(**values)
