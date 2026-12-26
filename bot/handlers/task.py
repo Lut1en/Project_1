@@ -26,6 +26,7 @@ from bot.utils.edit_meessage_on_resopnce import (
     edit_message_on_callback,
 )
 from bot.utils.get_callback_button_text import get_button_text
+from bot.utils.parse_time import timedelta_to_units
 from db.repositories.tasks import insert_task
 
 router = Router()
@@ -149,19 +150,20 @@ async def update_duration_unit(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    values = dict(data.get("delta") or DEFAULT_DURATION)
+    seconds = dict(data.get("delta") or DEFAULT_DURATION)
+    task_interval = timedelta_to_units(seconds)
 
     unit = callback_data.unit
     if callback_data.action == "inc":
-        values[unit] += 1
+        task_interval[unit] += 1
     elif callback_data.action == "dec":
-        values[unit] = max(0, values[unit] - 1)  # Prevent negative numbers
+        task_interval[unit] = max(0, task_interval[unit] - 1)
 
-    await state.update_data(delta=values)
+    await state.update_data(delta=int(task_interval.total_seconds()))
 
     if callback.message:
         await callback.message.edit_reply_markup(
-            reply_markup=build_duration_keyboard(values)
+            reply_markup=build_duration_keyboard(task_interval)
         )
     await callback.answer()
 
@@ -176,9 +178,10 @@ async def get_task_interval_handler(
     await callback.answer()
 
     data = await state.get_data()
-    values: dict[str, int] = data.get("delta", DEFAULT_DURATION.copy())
+    seconds = data.get("delta")
+    task_interval = timedelta_to_units(seconds)
 
-    delta = timedelta(**values)
+    delta = timedelta(**task_interval)
 
     await state.update_data(task_interval=delta)
     btn_text = delta
