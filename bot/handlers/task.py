@@ -149,7 +149,7 @@ async def update_duration_unit(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    seconds = data.get("delta") or 0
+    seconds = data.get("delta") or timedelta(0)
     task_interval = timedelta_to_units(seconds)
 
     unit = callback_data.unit
@@ -177,7 +177,7 @@ async def get_task_interval_handler(
     await callback.answer()
 
     data = await state.get_data()
-    seconds = data.get("delta") or 0
+    seconds = data.get("delta") or timedelta(0)
     task_interval = timedelta_to_units(seconds)
 
     delta = timedelta(**task_interval)
