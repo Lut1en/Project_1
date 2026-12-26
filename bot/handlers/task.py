@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.filters.time_validation import ValidTimeFilter
 from bot.keyboards.task_callback_kb import (
-    DEFAULT_DURATION,
     DurationCallback,
     build_duration_keyboard,
     task_confirmation_kb,
@@ -150,7 +149,7 @@ async def update_duration_unit(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    seconds = dict(data.get("delta") or DEFAULT_DURATION)
+    seconds = data.get("delta") or 0
     task_interval = timedelta_to_units(seconds)
 
     unit = callback_data.unit
@@ -178,7 +177,7 @@ async def get_task_interval_handler(
     await callback.answer()
 
     data = await state.get_data()
-    seconds = data.get("delta")
+    seconds = data.get("delta") or 0
     task_interval = timedelta_to_units(seconds)
 
     delta = timedelta(**task_interval)
