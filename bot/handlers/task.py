@@ -149,8 +149,11 @@ async def update_duration_unit(
     state: FSMContext,
 ) -> None:
     data = await state.get_data()
-    seconds = data.get("delta") or timedelta(0)
-    task_interval = timedelta_to_units(seconds)
+    raw_val = data.get("delta") or timedelta(0)
+    delta = (
+        raw_val if isinstance(raw_val, timedelta) else timedelta(seconds=int(raw_val))
+    )
+    task_interval = timedelta_to_units(delta)
 
     unit = callback_data.unit
     if callback_data.action == "inc":
