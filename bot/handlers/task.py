@@ -81,7 +81,7 @@ async def read_task_comment_handler(
         bot, message.chat.id, message.text, prompt_msg_id, prompt_msg_text
     )
 
-    await state.set_state(TaskConfiguration.waiting_for_type)
+    await state.set_state(TaskConfiguration.waiting_for_task_type)
 
 
 @router.callback_query(StateFilter(TaskConfiguration.waiting_for_task_type))
