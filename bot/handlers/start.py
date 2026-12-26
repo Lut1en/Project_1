@@ -4,7 +4,6 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from bot.states.task_states import TaskConfiguration
 from db.repositories.users import get_user, insert_user
 
 router = Router()
@@ -50,7 +49,5 @@ start_text_2 = """
 
 @router.message(Command("clear"))
 async def clear_state_handler(message: Message, state: FSMContext) -> None:
-    sent_message = await message.answer("Введите название задачи")
-    await state.update_data(prompt_msg_id=sent_message.message_id)
-    await state.update_data(prompt_msg_text=sent_message.text)
-    await state.set_state(TaskConfiguration.waiting_for_task_name)
+    await message.answer("State was cleared")
+    await state.clear()
